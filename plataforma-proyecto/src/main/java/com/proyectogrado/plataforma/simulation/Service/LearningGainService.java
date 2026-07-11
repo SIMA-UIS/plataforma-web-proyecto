@@ -42,7 +42,7 @@ public class LearningGainService {
     public LearningGain calculate(SimulationResult simulation) {
         LearningGain gain = new LearningGain();
         gain.setStudentId(simulation.getIdEstudiante());
-        gain.setCourseId(simulation.getNombreCurso());
+        // courseId se asigna al integrar con Grade: nombre_curso es un nombre, no un id
         gain.setSimulationId(simulation.getId());
 
         double eficiencia = calcularEficienciaTemporal(simulation.getTiempoTotal());
