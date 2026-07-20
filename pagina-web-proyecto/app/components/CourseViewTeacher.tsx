@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import Cookies from "js-cookie";
 import { FaArrowLeft } from "react-icons/fa";
+import { RiBarChartBoxLine } from "react-icons/ri";
+import Link from "next/link";
 import CourseDetailsTeacher from "./CourseDetailsTeacher";
 import ContentSectionTeacher from "./ContentSectionTeacher";
 
@@ -93,6 +95,15 @@ const CourseViewStudent = ({ course, onClose }: CourseViewStudentProps) => {
           </h1>
           <p className="text-sm text-gray-200">{course.period || "2025-1"}</p>
         </div>
+
+        {/* Acceso al Dashboard de Analítica Longitudinal (Fase 4) */}
+        <Link
+          href={`/analitica/${course.courseId}`}
+          className="absolute top-4 right-6 inline-flex items-center gap-2 rounded-lg bg-white/90 px-3 py-2 text-sm font-medium text-gray-700 shadow-sm ring-1 ring-black/5 transition hover:bg-white"
+        >
+          <RiBarChartBoxLine className="text-blue-600" />
+          Analítica y Retención (XR)
+        </Link>
       </div>
 
       {/* Contenido dinámico */}
