@@ -8,9 +8,11 @@ estadisticos formales del estudio cuasiexperimental para el libro de tesis:
     MODULO B: Ganancia Normalizada de Hake y significancia intra-grupo
               (t de Student pareada o Wilcoxon segun normalidad)
     MODULO C: comparacion inter-grupo EXPERIMENTAL vs CONTROL
-              (t independiente o U de Mann-Whitney) + d de Cohen
+              (t independiente o U de Mann-Whitney) + g de Hedges
     MODULO D: concordancia interevaluador algoritmo vs docente
               (Kappa de Cohen ponderado, correlacion de Pearson y RMSE)
+    MODULO E: retencion longitudinal, postest diferido vs inmediato
+              (t de Student pareada o Wilcoxon segun normalidad)
 
 Uso:
     python analisis_estadistico_tesis.py                # dataset simulado (semilla fija)
@@ -134,18 +136,27 @@ def ganancia_hake(pretest: pd.Series, posttest: pd.Series) -> pd.Series:
     return (posttest - pretest) / denominador.replace(0.0, np.nan)
 
 
-def d_cohen(muestra_a: pd.Series, muestra_b: pd.Series) -> float:
-    """Tamano del efecto d de Cohen con desviacion estandar combinada (pooled)."""
+def hedges_g(muestra_a: pd.Series, muestra_b: pd.Series) -> float:
+    """Tamano del efecto g de Hedges: d de Cohen con correccion de muestra pequena.
+
+    Parte de la d de Cohen (medias sobre desviacion estandar combinada) y aplica
+    el factor de correccion J = 1 - 3 / (4*(n_a + n_b) - 9), recomendado para
+    muestras chicas (n < 50); con n grande J -> 1 y g converge a d. Con n=30 por
+    subgrupo el sesgo positivo de d es apreciable, de ahi el ajuste.
+    """
     n_a, n_b = len(muestra_a), len(muestra_b)
     var_a, var_b = muestra_a.var(ddof=1), muestra_b.var(ddof=1)
     sd_pooled = np.sqrt(((n_a - 1) * var_a + (n_b - 1) * var_b) / (n_a + n_b - 2))
     if sd_pooled == 0:
         return float("nan")
-    return float((muestra_a.mean() - muestra_b.mean()) / sd_pooled)
+    d = (muestra_a.mean() - muestra_b.mean()) / sd_pooled
+    factor_correccion = 1.0 - (3.0 / (4.0 * (n_a + n_b) - 9.0))
+    return float(d * factor_correccion)
 
 
-def interpretar_d_cohen(d: float) -> str:
-    magnitud = abs(d)
+def interpretar_tamano_efecto(valor: float) -> str:
+    """Umbrales de Cohen (compartidos por d y g): 0.2/0.5/0.8."""
+    magnitud = abs(valor)
     if magnitud < 0.2:
         return "insignificante"
     if magnitud < 0.5:
@@ -278,14 +289,14 @@ def modulo_c_comparacion_inter_grupo(dataset: pd.DataFrame, normalidad_hake: dic
         prueba = "U de Mann-Whitney"
         estadistico, p_valor = stats.mannwhitneyu(hake_exp, hake_ctrl, alternative="two-sided")
 
-    d = d_cohen(hake_exp, hake_ctrl)
+    g = hedges_g(hake_exp, hake_ctrl)
     diferencia = "SI hay diferencia significativa" if p_valor < ALFA else "NO hay diferencia significativa"
 
     print(f"\n  Hake EXPERIMENTAL: media={hake_exp.mean():.3f}  (n={len(hake_exp)})")
     print(f"  Hake CONTROL     : media={hake_ctrl.mean():.3f}  (n={len(hake_ctrl)})")
     print(f"  Prueba aplicada  : {prueba}")
     print(f"  Resultado        : estadistico={estadistico:.4f}  p={p_valor:.6f}")
-    print(f"  Tamano del efecto: d de Cohen={d:.3f} ({interpretar_d_cohen(d)})")
+    print(f"  Tamano del efecto: g de Hedges={g:.3f} ({interpretar_tamano_efecto(g)})")
     print(f"  Conclusion       : {diferencia} entre XR y tradicional (alfa={ALFA})")
 
 
@@ -332,6 +343,120 @@ def modulo_d_concordancia_interevaluador(dataset: pd.DataFrame) -> None:
 
 
 # ---------------------------------------------------------------------------
+# MODULO E: retencion longitudinal
+# ---------------------------------------------------------------------------
+
+def modulo_e_retencion_longitudinal(dataset: pd.DataFrame) -> None:
+    """Evalua la degradacion del aprendizaje entre el postest inmediato y el diferido.
+
+    La metodologia de la Fase 4 es longitudinal (16 semanas): el postest diferido
+    (deferredPosttestScore) se aplica semanas despues del inmediato
+    (immediatePosttestScore).
+
+    E.1 (intra-grupo): por cada grupo se contrasta diferido vs inmediato con una
+    prueba pareada (t pareada si ambos son normales, Wilcoxon si no). Una caida
+    significativa indica olvido; retencion es que NO baje significativamente.
+
+    E.2 (inter-grupo): contrasta la delta individual (diferido - inmediato) entre
+    EXPERIMENTAL y CONTROL para determinar si la menor degradacion del entorno XR
+    es estadisticamente significativa, no solo numerica.
+    """
+    print("\n" + _linea("="))
+    print("MODULO E | ANALISIS DE RETENCION LONGITUDINAL (POSTEST DIFERIDO)")
+    print(_linea("="))
+    print("\n--- E.1 | Degradacion intra-grupo (diferido vs inmediato) ---")
+
+    deltas_por_grupo: dict[str, pd.Series] = {}
+    for grupo in ("EXPERIMENTAL", "CONTROL"):
+        filas = dataset[dataset["studyGroup"] == grupo]
+        pares = filas.dropna(subset=["immediatePosttestScore", "deferredPosttestScore"])
+        inmediato = pares["immediatePosttestScore"]
+        diferido = pares["deferredPosttestScore"]
+
+        if len(pares) < 3:
+            print(f"\nGrupo {grupo}: datos insuficientes para la prueba pareada.")
+            continue
+
+        _, p_inm = stats.shapiro(inmediato)
+        _, p_dif = stats.shapiro(diferido)
+        diferencias = diferido - inmediato
+        deltas_por_grupo[grupo] = diferencias
+        parametrica = p_inm > ALFA and p_dif > ALFA
+
+        if parametrica:
+            prueba = "t de Student pareada"
+            estadistico, p_valor = stats.ttest_rel(diferido, inmediato)
+        else:
+            prueba = "Wilcoxon (rangos con signo)"
+            estadistico, p_valor = stats.wilcoxon(diferido, inmediato)
+
+        delta_media = diferencias.mean()
+        if p_valor < ALFA:
+            veredicto = ("degradacion significativa (olvido)" if delta_media < 0
+                         else "mejora significativa")
+        else:
+            veredicto = "retencion estable (sin cambio significativo)"
+
+        print(f"\nGrupo {grupo} (n={len(pares)})")
+        print(f"  Postest inmediato: media={inmediato.mean():.3f}  DE={inmediato.std(ddof=1):.3f}")
+        print(f"  Postest diferido : media={diferido.mean():.3f}  DE={diferido.std(ddof=1):.3f}")
+        print(f"  Delta media      : {delta_media:+.3f} puntos (diferido - inmediato)")
+        print(f"  Prueba aplicada  : {prueba} (diferido vs inmediato)")
+        print(f"  Resultado        : estadistico={estadistico:.4f}  p={p_valor:.6f}")
+        print(f"  Conclusion       : {veredicto} (alfa={ALFA})")
+
+    _submodulo_e2_contraste_deltas(deltas_por_grupo)
+
+
+def _submodulo_e2_contraste_deltas(deltas_por_grupo: dict[str, pd.Series]) -> None:
+    """E.2: contraste inter-grupo de las deltas de retencion (XR vs tradicional)."""
+    print("\n--- E.2 | Contraste inter-grupo de la tasa de degradacion ---")
+
+    delta_exp = deltas_por_grupo.get("EXPERIMENTAL")
+    delta_ctrl = deltas_por_grupo.get("CONTROL")
+    if delta_exp is None or delta_ctrl is None or len(delta_exp) < 3 or len(delta_ctrl) < 3:
+        print("\n  Datos insuficientes en algun grupo para el contraste inter-grupo.")
+        return
+
+    _, p_norm_exp = stats.shapiro(delta_exp)
+    _, p_norm_ctrl = stats.shapiro(delta_ctrl)
+    parametrica = p_norm_exp > ALFA and p_norm_ctrl > ALFA
+
+    if parametrica:
+        prueba = "t de Student independiente (Welch)"
+        estadistico, p_valor = stats.ttest_ind(delta_exp, delta_ctrl, equal_var=False)
+    else:
+        prueba = "U de Mann-Whitney"
+        estadistico, p_valor = stats.mannwhitneyu(delta_exp, delta_ctrl, alternative="two-sided")
+
+    g = hedges_g(delta_exp, delta_ctrl)
+    # Delta menos negativa = menor perdida = mejor retencion
+    xr_retiene_mas = delta_exp.mean() > delta_ctrl.mean()
+
+    if p_valor < ALFA:
+        if xr_retiene_mas:
+            conclusion = ("la menor degradacion del entorno XR ES estadisticamente "
+                          "significativa a favor de Code Red")
+        else:
+            conclusion = ("la diferencia ES significativa, pero a favor del grupo CONTROL "
+                          "(el entorno XR degrada mas)")
+    else:
+        conclusion = ("NO hay diferencia significativa en la tasa de degradacion "
+                      "entre XR y tradicional")
+
+    print(f"\n  Shapiro deltas EXPERIMENTAL: p={p_norm_exp:.4f}  "
+          f"({'normal' if p_norm_exp > ALFA else 'NO normal'})")
+    print(f"  Shapiro deltas CONTROL     : p={p_norm_ctrl:.4f}  "
+          f"({'normal' if p_norm_ctrl > ALFA else 'NO normal'})")
+    print(f"  Delta media EXPERIMENTAL   : {delta_exp.mean():+.3f}  (n={len(delta_exp)})")
+    print(f"  Delta media CONTROL        : {delta_ctrl.mean():+.3f}  (n={len(delta_ctrl)})")
+    print(f"  Prueba aplicada            : {prueba} (deltas de retencion)")
+    print(f"  Resultado                  : estadistico={estadistico:.4f}  p={p_valor:.6f}")
+    print(f"  Tamano del efecto          : g de Hedges={g:.3f} ({interpretar_tamano_efecto(g)})")
+    print(f"  Conclusion                 : {conclusion} (alfa={ALFA})")
+
+
+# ---------------------------------------------------------------------------
 # Programa principal
 # ---------------------------------------------------------------------------
 
@@ -352,6 +477,7 @@ def main() -> None:
     dataset = modulo_b_ganancia_intra_grupo(dataset)
     modulo_c_comparacion_inter_grupo(dataset, normalidad_hake)
     modulo_d_concordancia_interevaluador(dataset)
+    modulo_e_retencion_longitudinal(dataset)
 
     print("\n" + _linea("#"))
     print("FIN DEL REPORTE")
