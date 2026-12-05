@@ -1,7 +1,7 @@
 "use client";
 import React, { useEffect, useState } from "react";
 import Cookies from "js-cookie";
-import { FaPen, FaEye, FaClone, FaSyncAlt, FaTrash } from "react-icons/fa";
+import { FaPen, FaEye, FaClone, FaSyncAlt, FaTrash, FaChartBar } from "react-icons/fa";
 
 interface ActivityProps {
   id: string;
@@ -13,6 +13,7 @@ interface ActivityProps {
   onClone?: () => void; // 📋 clonar curso
   onRepeat?: () => void; // 🔁 reutilizar curso
   onDelete?: () => void; // 🗑️ eliminar curso
+  onResultados?: () => void; // resultados del estudio (pretest/postest/rúbrica)
 }
 
 const Activity = ({
@@ -25,6 +26,7 @@ const Activity = ({
   onClone,
   onRepeat,
   onDelete,
+  onResultados,
 }: ActivityProps) => {
   const [previewImage, setPreviewImage] = useState<string>("");
 
@@ -112,6 +114,17 @@ const Activity = ({
               title="Revisar curso"
             >
               <FaEye />
+            </button>
+          )}
+
+          {/* Resultados del estudio */}
+          {onResultados && (
+            <button
+              onClick={onResultados}
+              className="p-2 bg-primary-40 text-white rounded-full hover:bg-primary-30 transition"
+              title="Resultados del estudio"
+            >
+              <FaChartBar />
             </button>
           )}
 

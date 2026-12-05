@@ -13,6 +13,7 @@ import EditCourse from "../components/EditCourse";
 import ConfigView from "../components/ConfigView";
 import Feedback from "../components/Feedback";
 import ReuseView from "../components/ReuseView"; // 👁️ NUEVO
+import ResultadosEstudio from "../components/dashboard/ResultadosEstudio";
 
 import { useAuth } from "../hooks/useAuth";
 import {
@@ -66,6 +67,7 @@ const Dashboard = () => {
   const [showConfig, setShowConfig] = useState(false);
   const [showFeedback, setShowFeedback] = useState(false);
   const [showReuse, setShowReuse] = useState(false);
+  const [showResultados, setShowResultados] = useState(false);
 
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
@@ -148,6 +150,18 @@ const Dashboard = () => {
     setShowCreateCourse(false);
     setShowConfig(false);
     setShowFeedback(true);
+  };
+
+  // Resultados del estudio (pretest, postest y rúbrica por grupo)
+  const handleCourseResultados = (course: Course) => {
+    setSelectedCourse(course);
+    setShowWizard(false);
+    setShowEditCourse(false);
+    setShowCreateCourse(false);
+    setShowConfig(false);
+    setShowFeedback(false);
+    setShowReuse(false);
+    setShowResultados(true);
   };
 
   // 📋 Clonar
@@ -329,6 +343,7 @@ const Dashboard = () => {
             !showConfig &&
             !showFeedback &&
             !showReuse && // 👈 añade esto
+            !showResultados &&
             hasMounted && (
               <h2 className="text-2xl font-bold mb-4">
                 {isTeacher && "¡Bienvenido, profesor!"}
@@ -373,6 +388,14 @@ const Dashboard = () => {
                 onCancel={handleWizardCancel}
               />
             )
+          ) : showResultados && selectedCourse ? (
+            <ResultadosEstudio
+              course={selectedCourse}
+              onClose={() => {
+                setShowResultados(false);
+                setSelectedCourse(null);
+              }}
+            />
           ) : showFeedback ? (
             <Feedback
               course={selectedCourse}
@@ -437,6 +460,7 @@ const Dashboard = () => {
                         title={course.courseName}
                         date="2025-2"
                         onClick={() => handleCourseClick(course)} // edit
+                        onResultados={() => handleCourseResultados(course)}
                         onDelete={() => openDeleteModal(course)} // delete
                       />
                     ))}
@@ -464,6 +488,7 @@ const Dashboard = () => {
                       onClick={() => handleCourseClick(course)}
                       onView={() => handleCourseView(course)} // 👁️ Feedback
                       onRepeat={() => handleCourseRepeat(course)} // 🔁 Reutilizar
+                      onResultados={() => handleCourseResultados(course)}
                     />
                   ))
                 )}
