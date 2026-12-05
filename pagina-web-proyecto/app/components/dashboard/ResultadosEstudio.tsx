@@ -8,7 +8,7 @@ import ListaEstudiantes from "./ListaEstudiantes";
 import DetalleEstudiante from "./DetalleEstudiante";
 
 interface Props {
-  course: { courseId: string; courseName?: string };
+  course: { courseId: string; courseName?: string; studentIds?: string[] };
   onClose: () => void;
 }
 
@@ -47,7 +47,12 @@ const ResultadosEstudio = ({ course, onClose }: Props) => {
     cargar();
   }, [course.courseId]);
 
-  const sinDatos = resumen && resumen.participantesEstudio === 0;
+  // Matriculados en el curso de SIMA que no tienen registro en el estudio
+  // (para que la vista muestre a todos los inscritos, aunque no tengan notas)
+  const conDatos = new Set(estudiantes.map((e) => (e.studentId ?? "").toLowerCase()));
+  const inscritosSinDatos = (course.studentIds ?? []).filter((id) => !conDatos.has(id.toLowerCase()));
+
+  const sinDatos = resumen && resumen.participantesEstudio === 0 && inscritosSinDatos.length === 0;
 
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 bg-white">
@@ -88,7 +93,7 @@ const ResultadosEstudio = ({ course, onClose }: Props) => {
           Este curso todavía no tiene participantes del estudio cargados.
         </div>
       ) : tab === "Por grupo" ? (
-        <ResumenGrupos resumen={resumen} integridad={integridad} />
+        <ResumenGrupos resumen={resumen} integridad={integridad} inscritosSinDatos={inscritosSinDatos} />
       ) : seleccionado ? (
         <DetalleEstudiante
           courseId={course.courseId}
@@ -97,7 +102,7 @@ const ResultadosEstudio = ({ course, onClose }: Props) => {
           onBack={() => setSeleccionado(null)}
         />
       ) : (
-        <ListaEstudiantes estudiantes={estudiantes} onSeleccionar={setSeleccionado} />
+        <ListaEstudiantes estudiantes={estudiantes} inscritosSinDatos={inscritosSinDatos} onSeleccionar={setSeleccionado} />
       )}
     </div>
   );

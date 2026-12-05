@@ -5,6 +5,7 @@ import { COLOR_CTRL, COLOR_EXP, NOMBRE_GRUPO, num } from "./utils";
 
 interface Props {
   estudiantes: Estudiante[];
+  inscritosSinDatos: string[];
   onSeleccionar: (participantCode: string) => void;
 }
 
@@ -21,7 +22,7 @@ export const EtiquetaGrupo = ({ grupo }: { grupo: string }) => (
 
 const puntaje = (p: Estudiante["pretest"]) => (p ? `${p.puntaje}/${p.maximo}` : "—");
 
-const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
+const ListaEstudiantes = ({ estudiantes, inscritosSinDatos, onSeleccionar }: Props) => {
   const [grupo, setGrupo] = useState<"TODOS" | "EXPERIMENTAL" | "CONTROL">("TODOS");
   const [busqueda, setBusqueda] = useState("");
 
@@ -37,6 +38,14 @@ const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
       );
     });
   }, [estudiantes, grupo, busqueda]);
+
+  // Los matriculados sin datos solo salen con "Todos los grupos" (no tienen grupo)
+  const sinDatosFiltrados =
+    grupo !== "TODOS"
+      ? []
+      : inscritosSinDatos.filter((u) => u.toLowerCase().includes(busqueda.trim().toLowerCase()));
+  const total = estudiantes.length + inscritosSinDatos.length;
+  const mostrados = filtrados.length + sinDatosFiltrados.length;
 
   return (
     <div className="space-y-4">
@@ -58,7 +67,7 @@ const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
           <option value="CONTROL">Control</option>
         </select>
         <span className="text-sm text-gray-500 sm:ml-auto">
-          {filtrados.length} de {estudiantes.length} estudiantes
+          {mostrados} de {total} estudiantes
         </span>
       </div>
 
@@ -78,7 +87,7 @@ const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
             </tr>
           </thead>
           <tbody>
-            {filtrados.length === 0 && (
+            {mostrados === 0 && (
               <tr>
                 <td colSpan={8} className="py-6 px-3 text-center text-gray-500">
                   No hay estudiantes que coincidan con la búsqueda.
@@ -118,6 +127,13 @@ const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
                 </td>
               </tr>
             ))}
+            {sinDatosFiltrados.map((u) => (
+              <tr key={u} className="border-b last:border-b-0 text-gray-500">
+                <td className="py-2 px-3">—</td>
+                <td className="py-2 px-3">{u}</td>
+                <td className="py-2 px-3" colSpan={6}>Matriculado en el curso, sin datos del estudio</td>
+              </tr>
+            ))}
           </tbody>
         </table>
       </div>
@@ -139,6 +155,11 @@ const ListaEstudiantes = ({ estudiantes, onSeleccionar }: Props) => {
               Rúbrica {num(e.rubrica?.nota, 1)}
             </p>
           </button>
+        ))}
+        {sinDatosFiltrados.map((u) => (
+          <div key={u} className="border rounded-lg p-4 bg-white text-gray-500 text-sm">
+            {u} · matriculado, sin datos del estudio
+          </div>
         ))}
       </div>
     </div>

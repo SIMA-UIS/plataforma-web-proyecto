@@ -17,6 +17,7 @@ import { COLOR_CTRL, COLOR_EXP, NOMBRE_BLOQUE, mediaDE, num, pct } from "./utils
 interface Props {
   resumen: ResumenCurso;
   integridad: Integridad | null;
+  inscritosSinDatos: string[];
 }
 
 const NOMBRE_METRICA: Record<string, string> = {
@@ -51,7 +52,7 @@ const buscar = (comparaciones: Comparacion[], metrica: string) =>
 // Para el tooltip y las etiquetas de las barras
 const formatoPct = (v: any) => (typeof v === "number" ? `${v.toFixed(0)} %` : "—");
 
-const ResumenGrupos = ({ resumen, integridad }: Props) => {
+const ResumenGrupos = ({ resumen, integridad, inscritosSinDatos }: Props) => {
   const exp = resumen.grupos.EXPERIMENTAL;
   const ctrl = resumen.grupos.CONTROL;
 
@@ -110,6 +111,7 @@ const ResumenGrupos = ({ resumen, integridad }: Props) => {
         ["Códigos duplicados", integridad.codigosDuplicados],
         ["Valores fuera de rango", integridad.valoresFueraDeRango],
         ["Rúbrica que no cuadra", integridad.rubricaInconsistente],
+        ["Matriculados sin datos del estudio", inscritosSinDatos],
       ].filter(([, lista]) => (lista as string[]).length > 0)
     : [];
 
@@ -119,6 +121,8 @@ const ResumenGrupos = ({ resumen, integridad }: Props) => {
         {resumen.participantesEstudio} participantes en el estudio ({exp.participantes} en el grupo
         experimental y {ctrl.participantes} en el grupo control). {resumen.participantesInscritosEnCurso} de
         ellos están inscritos en el curso dentro de SIMA.
+        {inscritosSinDatos.length > 0 &&
+          ` Además hay ${inscritosSinDatos.length} ${inscritosSinDatos.length === 1 ? "matriculado" : "matriculados"} en el curso sin datos del estudio; aparecen en la pestaña "Por estudiante" pero no entran en los cálculos.`}
       </p>
 
       {/* Tabla resumen */}
