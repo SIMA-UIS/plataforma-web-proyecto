@@ -12,6 +12,7 @@ import {
   LabelList,
 } from "recharts";
 import { Comparacion, Integridad, ResumenCurso, ResumenGrupo } from "../../types/dashboard";
+import { FaChartBar, FaBalanceScale, FaUsers, FaClipboardCheck, FaTable } from "react-icons/fa";
 import { COLOR_CTRL, COLOR_EXP, NOMBRE_BLOQUE, mediaDE, num, pct } from "./utils";
 
 interface Props {
@@ -51,6 +52,137 @@ const buscar = (comparaciones: Comparacion[], metrica: string) =>
 
 // Para el tooltip y las etiquetas de las barras
 const formatoPct = (v: any) => (typeof v === "number" ? `${v.toFixed(0)} %` : "—");
+
+
+// Encabezado de sección con la misma franja que usan los contenidos del curso
+const Titulo = ({ icono, children, nota }: { icono: React.ReactNode; children: React.ReactNode; nota?: string }) => (
+  <div className="mb-4">
+    <div className="flex items-center gap-3 bg-gray-100 border-l-4 border-primary-40 rounded-lg p-3">
+      <span className="text-primary-40 text-lg ml-1">{icono}</span>
+      <h3 className="text-lg font-semibold text-gray-800">{children}</h3>
+    </div>
+    {nota && <p className="text-sm text-gray-500 mt-2">{nota}</p>}
+  </div>
+);
+
+// Tarjeta con los números principales de un grupo
+const TarjetaGrupo = ({ g, titulo, subtitulo, color }: { g: ResumenGrupo; titulo: string; subtitulo: string; color: string }) => {
+  const pre = g.pretest.media != null ? g.pretest.media / 12 : null;
+  const post = g.postest.media != null ? g.postest.media / 12 : null;
+  const cambio = pre != null && post != null ? (post - pre) * 100 : null;
+  return (
+    <div className="border border-gray-200 rounded-xl bg-white shadow-sm overflow-hidden">
+      <div className="h-1.5" style={{ backgroundColor: color }} />
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <h4 className="text-lg font-bold text-gray-800">{titulo}</h4>
+            <p className="text-sm text-gray-500">{subtitulo}</p>
+          </div>
+          <span className="text-sm px-2 py-1 rounded text-gray-600 bg-gray-200 whitespace-nowrap">
+            {g.participantes} estudiantes
+          </span>
+        </div>
+        <hr className="border-t border-gray-200 my-4" />
+        <div className="grid grid-cols-2 gap-y-5 gap-x-4">
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase">Pretest</p>
+            <p className="text-2xl font-semibold text-gray-800 tabular-nums">{pct(pre)}</p>
+            <p className="text-xs text-gray-500">{num(g.pretest.media, 1)} de 12 ítems</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase">Postest</p>
+            <p className="text-2xl font-semibold text-gray-800 tabular-nums">{pct(post)}</p>
+            <p className="text-xs text-gray-500">
+              {num(g.postest.media, 1)} de 12 ítems
+              {cambio != null && (
+                <span className="ml-1 font-semibold" style={{ color: "#096874" }}>
+                  ({cambio >= 0 ? "+" : ""}{cambio.toFixed(0)} pts)
+                </span>
+              )}
+            </p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase">Ganancia normalizada</p>
+            <p className="text-2xl font-semibold text-gray-800 tabular-nums">{num(g.gananciaNormalizadaDelGrupo)}</p>
+            <p className="text-xs text-gray-500">{g.pareados} con pretest y postest</p>
+          </div>
+          <div>
+            <p className="text-xs font-semibold text-gray-500 uppercase">Nota rúbrica</p>
+            <p className="text-2xl font-semibold text-gray-800 tabular-nums">
+              {num(g.rubricaNota.media, 1)}
+              <span className="text-base text-gray-400 font-normal"> / 5.0</span>
+            </p>
+            <p className="text-xs text-gray-500">{num(g.hitos.media, 1)} hitos de 13 en promedio</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+// Escala de un solo tono (de más oscuro = mejor a más claro)
+const TONOS = ["#004F58", "#1b8892", "#6CB6C4", "#cfe9ee"];
+const TEXTO_TONO = ["#ffffff", "#ffffff", "#0b3b41", "#0b3b41"];
+
+// Barra apilada al 100 % con el reparto de niveles de un grupo
+const BarraNiveles = ({ etiqueta, conteos, niveles }: { etiqueta: string; conteos: Record<string, number>; niveles: string[] }) => {
+  const total = niveles.reduce((t, n) => t + (conteos?.[n] ?? 0), 0);
+  return (
+    <div>
+      <div className="flex justify-between text-sm mb-1">
+        <span className="font-medium text-gray-700">{etiqueta}</span>
+        <span className="text-gray-500">{total} estudiantes</span>
+      </div>
+      <div className="flex h-7 rounded overflow-hidden bg-gray-100 gap-0.5">
+        {total > 0 &&
+          niveles.map((n, i) => {
+            const c = conteos?.[n] ?? 0;
+            if (c === 0) return null;
+            return (
+              <div
+                key={n}
+                className="flex items-center justify-center text-xs font-semibold"
+                style={{ width: `${(c / total) * 100}%`, backgroundColor: TONOS[i], color: TEXTO_TONO[i] }}
+                title={`${capitalizar(n)}: ${c}`}
+              >
+                {c / total >= 0.08 ? c : ""}
+              </div>
+            );
+          })}
+      </div>
+    </div>
+  );
+};
+
+const Leyenda = ({ niveles }: { niveles: string[] }) => (
+  <div className="flex flex-wrap gap-x-4 gap-y-1 mt-3 text-xs text-gray-600">
+    {niveles.map((n, i) => (
+      <span key={n} className="inline-flex items-center gap-1.5">
+        <span className="inline-block w-3 h-3 rounded-sm" style={{ backgroundColor: TONOS[i] }} />
+        {capitalizar(n === "basico" ? "básico" : n)}
+      </span>
+    ))}
+  </div>
+);
+
+// Chip de la magnitud del efecto, más intenso mientras más grande
+const ChipMagnitud = ({ magnitud }: { magnitud: string | null }) => {
+  if (!magnitud) return <span className="text-gray-400">—</span>;
+  const estilos: Record<string, string> = {
+    trivial: "bg-gray-100 text-gray-600",
+    pequeno: "bg-primary-60 text-primary-30",
+    mediano: "bg-primary-80 text-primary-30",
+    grande: "bg-primary-40 text-white",
+  };
+  return (
+    <span className={`text-xs px-2 py-1 rounded font-medium ${estilos[magnitud] ?? "bg-gray-100 text-gray-600"}`}>
+      {magnitud.replace("pequeno", "pequeño")}
+    </span>
+  );
+};
+
+const tarjeta = "border border-gray-200 rounded-xl p-4 bg-white shadow-sm";
 
 const ResumenGrupos = ({ resumen, integridad, inscritosSinDatos }: Props) => {
   const exp = resumen.grupos.EXPERIMENTAL;
@@ -116,7 +248,7 @@ const ResumenGrupos = ({ resumen, integridad, inscritosSinDatos }: Props) => {
     : [];
 
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       <p className="text-sm text-gray-600">
         {resumen.participantesEstudio} participantes en el estudio ({exp.participantes} en el grupo
         experimental y {ctrl.participantes} en el grupo control). {resumen.participantesInscritosEnCurso} de
@@ -125,183 +257,168 @@ const ResumenGrupos = ({ resumen, integridad, inscritosSinDatos }: Props) => {
           ` Además hay ${inscritosSinDatos.length} ${inscritosSinDatos.length === 1 ? "matriculado" : "matriculados"} en el curso sin datos del estudio; aparecen en la pestaña "Por estudiante" pero no entran en los cálculos.`}
       </p>
 
-      {/* Tabla resumen */}
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-3">Resumen por grupo</h3>
-        <div className="overflow-x-auto border rounded">
-          <table className="min-w-full text-sm">
-            <thead className="bg-gray-50">
-              <tr className="text-left text-gray-600 border-b">
-                <th className="py-2 px-3">Indicador</th>
-                <th className="py-2 px-3 text-right">Experimental</th>
-                <th className="py-2 px-3 text-right">Control</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filas.map(([etiqueta, valor]) => (
-                <tr key={etiqueta} className="border-b last:border-b-0">
-                  <td className="py-2 px-3 text-gray-700">{etiqueta}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{valor(exp)}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{valor(ctrl)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+      {/* Tarjetas por grupo */}
+      <section>
+        <Titulo icono={<FaUsers />}>Cómo le fue a cada grupo</Titulo>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <TarjetaGrupo g={exp} titulo="Grupo experimental" subtitulo="Simulación con realidad mixta (Code Red)" color={COLOR_EXP} />
+          <TarjetaGrupo g={ctrl} titulo="Grupo control" subtitulo="Simulación tradicional" color={COLOR_CTRL} />
         </div>
-      </div>
+      </section>
 
       {/* Gráficas */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div className="border rounded p-4">
-          <h3 className="font-semibold text-gray-800">Pretest y postest</h3>
-          <p className="text-xs text-gray-500 mb-2">Porcentaje promedio de respuestas correctas</p>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={datosPrePost} margin={{ top: 20, right: 10, left: 0, bottom: 0 }} barGap={2}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-              <XAxis dataKey="nombre" tick={{ fontSize: 12 }} />
-              <YAxis domain={[0, 100]} tickFormatter={(v) => `${v}`} tick={{ fontSize: 12 }} width={32} />
-              <Tooltip formatter={formatoPct} cursor={{ fill: "#f3f4f6" }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={ordenLeyenda} />
-              <Bar dataKey="Experimental" fill={COLOR_EXP} radius={[4, 4, 0, 0]} maxBarSize={40}>
-                <LabelList dataKey="Experimental" position="top" formatter={formatoPct} fontSize={11} fill="#374151" />
-              </Bar>
-              <Bar dataKey="Control" fill={COLOR_CTRL} radius={[4, 4, 0, 0]} maxBarSize={40}>
-                <LabelList dataKey="Control" position="top" formatter={formatoPct} fontSize={11} fill="#374151" />
-              </Bar>
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
+      <section>
+        <Titulo icono={<FaChartBar />}>Gráficas</Titulo>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          <div className={tarjeta}>
+            <h4 className="font-semibold text-gray-800">Pretest y postest</h4>
+            <p className="text-xs text-gray-500 mb-2">Porcentaje promedio de respuestas correctas</p>
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={datosPrePost} margin={{ top: 20, right: 10, left: 0, bottom: 0 }} barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                <XAxis dataKey="nombre" tick={{ fontSize: 12 }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} width={32} />
+                <Tooltip formatter={formatoPct} cursor={{ fill: "#f3f4f6" }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={ordenLeyenda} />
+                <Bar dataKey="Experimental" fill={COLOR_EXP} radius={[4, 4, 0, 0]} maxBarSize={40}>
+                  <LabelList dataKey="Experimental" position="top" formatter={formatoPct} fontSize={11} fill="#374151" />
+                </Bar>
+                <Bar dataKey="Control" fill={COLOR_CTRL} radius={[4, 4, 0, 0]} maxBarSize={40}>
+                  <LabelList dataKey="Control" position="top" formatter={formatoPct} fontSize={11} fill="#374151" />
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
 
-        <div className="border rounded p-4">
-          <h3 className="font-semibold text-gray-800">Desempeño en la rúbrica por bloque</h3>
-          <p className="text-xs text-gray-500 mb-2">Logro promedio de cada bloque (%)</p>
-          <ResponsiveContainer width="100%" height={260}>
-            <BarChart data={datosBloques} margin={{ top: 20, right: 10, left: 0, bottom: 0 }} barGap={2}>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
-              <XAxis dataKey="nombre" tick={{ fontSize: 11 }} interval={0} />
-              <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} width={32} />
-              <Tooltip formatter={formatoPct} cursor={{ fill: "#f3f4f6" }} />
-              <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={ordenLeyenda} />
-              <Bar dataKey="Experimental" fill={COLOR_EXP} radius={[4, 4, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="Control" fill={COLOR_CTRL} radius={[4, 4, 0, 0]} maxBarSize={28} />
-            </BarChart>
-          </ResponsiveContainer>
+          <div className={tarjeta}>
+            <h4 className="font-semibold text-gray-800">Desempeño en la rúbrica por bloque</h4>
+            <p className="text-xs text-gray-500 mb-2">Logro promedio de cada bloque (%)</p>
+            <ResponsiveContainer width="100%" height={260}>
+              <BarChart data={datosBloques} margin={{ top: 20, right: 10, left: 0, bottom: 0 }} barGap={2}>
+                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e5e7eb" />
+                <XAxis dataKey="nombre" tick={{ fontSize: 11 }} interval={0} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: 12 }} width={32} />
+                <Tooltip formatter={formatoPct} cursor={{ fill: "#f3f4f6" }} />
+                <Legend wrapperStyle={{ fontSize: 12 }} itemSorter={ordenLeyenda} />
+                <Bar dataKey="Experimental" fill={COLOR_EXP} radius={[4, 4, 0, 0]} maxBarSize={28} />
+                <Bar dataKey="Control" fill={COLOR_CTRL} radius={[4, 4, 0, 0]} maxBarSize={28} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+
+          <div className={tarjeta}>
+            <h4 className="font-semibold text-gray-800">Nivel de ganancia</h4>
+            <p className="text-xs text-gray-500 mb-4">Alta ≥ 0.7, media ≥ 0.3, baja &gt; 0</p>
+            <div className="space-y-4">
+              <BarraNiveles etiqueta="Experimental" conteos={exp.distribucionNivelGanancia} niveles={niveles} />
+              <BarraNiveles etiqueta="Control" conteos={ctrl.distribucionNivelGanancia} niveles={niveles} />
+            </div>
+            <Leyenda niveles={niveles} />
+          </div>
+
+          <div className={tarjeta}>
+            <h4 className="font-semibold text-gray-800">Nivel de desempeño en la rúbrica</h4>
+            <p className="text-xs text-gray-500 mb-4">Superior ≥ 4.5, alto ≥ 4.0, básico ≥ 3.0</p>
+            <div className="space-y-4">
+              <BarraNiveles etiqueta="Experimental" conteos={exp.distribucionNivelDesempeno} niveles={desempenos} />
+              <BarraNiveles etiqueta="Control" conteos={ctrl.distribucionNivelDesempeno} niveles={desempenos} />
+            </div>
+            <Leyenda niveles={desempenos} />
+          </div>
         </div>
-      </div>
+      </section>
 
       {/* Comparación */}
-      <div>
-        <h3 className="text-lg font-semibold text-gray-800 mb-1">Comparación experimental vs control</h3>
-        <p className="text-sm text-gray-500 mb-3">
-          La diferencia es experimental menos control. Un g de Hedges positivo favorece al grupo
-          experimental. Son valores descriptivos; las pruebas de hipótesis se hacen aparte.
-        </p>
-        <div className="overflow-x-auto border rounded">
+      <section>
+        <Titulo
+          icono={<FaBalanceScale />}
+          nota="La diferencia es experimental menos control. Un g de Hedges positivo favorece al grupo experimental. Son valores descriptivos; las pruebas de hipótesis se hacen aparte."
+        >
+          Comparación experimental vs control
+        </Titulo>
+        <div className="overflow-x-auto border border-gray-200 rounded-xl shadow-sm bg-white">
           <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr className="text-left text-gray-600 border-b">
-                <th className="py-2 px-3">Métrica</th>
-                <th className="py-2 px-3 text-right">Experimental</th>
-                <th className="py-2 px-3 text-right">Control</th>
-                <th className="py-2 px-3 text-right">Diferencia</th>
-                <th className="py-2 px-3 text-right">g de Hedges</th>
-                <th className="py-2 px-3">Magnitud</th>
+                <th className="py-3 px-4">Métrica</th>
+                <th className="py-3 px-4 text-right">Experimental</th>
+                <th className="py-3 px-4 text-right">Control</th>
+                <th className="py-3 px-4 text-right">Diferencia</th>
+                <th className="py-3 px-4 text-right">g de Hedges</th>
+                <th className="py-3 px-4">Magnitud</th>
               </tr>
             </thead>
             <tbody>
               {resumen.comparaciones.map((c) => (
-                <tr key={c.metrica} className="border-b last:border-b-0">
-                  <td className="py-2 px-3 text-gray-700">{NOMBRE_METRICA[c.metrica] ?? c.metrica}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">
+                <tr key={c.metrica} className="border-b last:border-b-0 hover:bg-gray-50">
+                  <td className="py-3 px-4 text-gray-700">{NOMBRE_METRICA[c.metrica] ?? c.metrica}</td>
+                  <td className="py-3 px-4 text-right tabular-nums">
                     {formatoMetrica(c.metrica, c.mediaExperimental)}{" "}
                     <span className="text-gray-400 text-xs">(n={c.nExperimental})</span>
                   </td>
-                  <td className="py-2 px-3 text-right tabular-nums">
+                  <td className="py-3 px-4 text-right tabular-nums">
                     {formatoMetrica(c.metrica, c.mediaControl)}{" "}
                     <span className="text-gray-400 text-xs">(n={c.nControl})</span>
                   </td>
-                  <td className="py-2 px-3 text-right tabular-nums">{formatoDiferencia(c.metrica, c.diferencia)}</td>
-                  <td className="py-2 px-3 text-right tabular-nums">{num(c.hedgesG)}</td>
-                  <td className="py-2 px-3 text-gray-600">
-                    {c.magnitud ? c.magnitud.replace("pequeno", "pequeño") : "—"}
-                  </td>
+                  <td className="py-3 px-4 text-right tabular-nums">{formatoDiferencia(c.metrica, c.diferencia)}</td>
+                  <td className="py-3 px-4 text-right tabular-nums font-medium">{num(c.hedgesG)}</td>
+                  <td className="py-3 px-4"><ChipMagnitud magnitud={c.magnitud} /></td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
 
-      {/* Distribuciones */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        <div>
-          <h3 className="font-semibold text-gray-800 mb-2">Nivel de ganancia (estudiantes)</h3>
-          <table className="min-w-full text-sm border rounded">
+      {/* Tabla resumen completa */}
+      <section>
+        <Titulo icono={<FaTable />}>Detalle por grupo</Titulo>
+        <div className="overflow-x-auto border border-gray-200 rounded-xl shadow-sm bg-white">
+          <table className="min-w-full text-sm">
             <thead className="bg-gray-50">
               <tr className="text-left text-gray-600 border-b">
-                <th className="py-2 px-3">Nivel</th>
-                <th className="py-2 px-3 text-right">Exp.</th>
-                <th className="py-2 px-3 text-right">Control</th>
+                <th className="py-3 px-4">Indicador</th>
+                <th className="py-3 px-4 text-right">Experimental</th>
+                <th className="py-3 px-4 text-right">Control</th>
               </tr>
             </thead>
             <tbody>
-              {niveles.map((n) => (
-                <tr key={n} className="border-b last:border-b-0">
-                  <td className="py-2 px-3">{capitalizar(n)}</td>
-                  <td className="py-2 px-3 text-right">{exp.distribucionNivelGanancia?.[n] ?? 0}</td>
-                  <td className="py-2 px-3 text-right">{ctrl.distribucionNivelGanancia?.[n] ?? 0}</td>
+              {filas.map(([etiqueta, valor]) => (
+                <tr key={etiqueta} className="border-b last:border-b-0 hover:bg-gray-50">
+                  <td className="py-2.5 px-4 text-gray-700">{etiqueta}</td>
+                  <td className="py-2.5 px-4 text-right tabular-nums">{valor(exp)}</td>
+                  <td className="py-2.5 px-4 text-right tabular-nums">{valor(ctrl)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="text-xs text-gray-500 mt-1">Alta ≥ 0.7, media ≥ 0.3, baja &gt; 0.</p>
         </div>
-        <div>
-          <h3 className="font-semibold text-gray-800 mb-2">Nivel de desempeño en la rúbrica</h3>
-          <table className="min-w-full text-sm border rounded">
-            <thead className="bg-gray-50">
-              <tr className="text-left text-gray-600 border-b">
-                <th className="py-2 px-3">Nivel</th>
-                <th className="py-2 px-3 text-right">Exp.</th>
-                <th className="py-2 px-3 text-right">Control</th>
-              </tr>
-            </thead>
-            <tbody>
-              {desempenos.map((n) => (
-                <tr key={n} className="border-b last:border-b-0">
-                  <td className="py-2 px-3">{capitalizar(n === "basico" ? "básico" : n)}</td>
-                  <td className="py-2 px-3 text-right">{exp.distribucionNivelDesempeno?.[n] ?? 0}</td>
-                  <td className="py-2 px-3 text-right">{ctrl.distribucionNivelDesempeno?.[n] ?? 0}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          <p className="text-xs text-gray-500 mt-1">Superior ≥ 4.5, alto ≥ 4.0, básico ≥ 3.0.</p>
-        </div>
-      </div>
+      </section>
 
       {/* Datos faltantes */}
       {integridad && (
-        <div className="border rounded p-4 bg-gray-50">
-          <h3 className="font-semibold text-gray-800 mb-2">Revisión de los datos</h3>
-          {!integridad.valido && (
-            <p className="text-sm text-red-600 mb-2">
-              Hay datos con errores. Revísalos antes de usar estos resultados.
-            </p>
-          )}
-          {faltantes.length === 0 ? (
-            <p className="text-sm text-gray-600">Todos los participantes tienen sus datos completos.</p>
-          ) : (
-            <ul className="text-sm text-gray-700 space-y-1">
-              {faltantes.map(([etiqueta, lista]) => (
-                <li key={etiqueta as string}>
-                  <span className="font-medium">{etiqueta as string}:</span>{" "}
-                  {(lista as string[]).join(", ")}
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <section>
+          <Titulo icono={<FaClipboardCheck />}>Revisión de los datos</Titulo>
+          <div className="border border-gray-200 rounded-xl p-4 bg-gray-50">
+            {!integridad.valido && (
+              <p className="text-sm text-red-600 mb-2">
+                Hay datos con errores. Revísalos antes de usar estos resultados.
+              </p>
+            )}
+            {faltantes.length === 0 ? (
+              <p className="text-sm text-gray-600">Todos los participantes tienen sus datos completos.</p>
+            ) : (
+              <ul className="text-sm text-gray-700 space-y-1">
+                {faltantes.map(([etiqueta, lista]) => (
+                  <li key={etiqueta as string}>
+                    <span className="font-medium">{etiqueta as string}:</span>{" "}
+                    {(lista as string[]).join(", ")}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </section>
       )}
 
       <p className="text-xs text-gray-400">
