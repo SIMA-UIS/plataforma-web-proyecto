@@ -31,6 +31,7 @@ public class SecurityConfig {
                         .requestMatchers("/auth/**", "/api/v1/demo").permitAll() // Permite acceso sin autenticación a estas rutas
                         .requestMatchers(HttpMethod.GET, "/media/experiences/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/media/files/**").permitAll()
+                        .requestMatchers("/api/study-dashboard/**").hasAnyAuthority("ADMIN", "TEACHER")
                         .anyRequest().authenticated() // El resto de las rutas requieren autenticación
                 )
                 .headers(headers -> headers.frameOptions().disable())
